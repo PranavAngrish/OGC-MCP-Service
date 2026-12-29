@@ -47,7 +47,10 @@ export async function streamChat(
 
   while (true) {
     const { done, value } = await reader.read();
-    buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, "\n");
+    buffer += decoder.decode(value, { stream: !done });
+    // Preserve a trailing CR until the next chunk establishes whether it is
+    // part of CRLF or a standalone line ending.
+    buffer = buffer.replace(/\r\n/g, "\n").replace(done ? /\r/g : /\r(?!$)/g, "\n");
 
     let boundary = buffer.indexOf("\n\n");
     while (boundary >= 0) {
