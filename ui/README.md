@@ -54,6 +54,19 @@ The defaults assume the repository virtual environment exists at `../venv` and
 use `../standardized_server/config.example.json`. Override `OGC_MCP_PYTHON` and
 `OGC_MCP_CONFIG` when your paths differ.
 
+On Windows (Command Prompt), use `copy .env.example .env` instead of `cp`.
+The Python executable is `../venv/Scripts/python.exe` on Windows and
+`../venv/bin/python` on Linux/macOS. Leave `OGC_MCP_PYTHON` unset or empty
+to use the platform-specific default, or set it explicitly in `ui/.env`:
+
+```dotenv
+OGC_MCP_PYTHON=../venv/Scripts/python.exe
+```
+
+The example above is for Windows. If a copied `.env` still specifies
+`../venv/bin/python` on Windows, update that value before restarting the gateway.
+Keep `.env` private and do not commit your API key.
+
 Install and run:
 
 ```bash

@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { defaultMcpPythonPath } from "./mcp-paths.mjs";
 
 const serverDirectory = path.dirname(fileURLToPath(import.meta.url));
 const uiDirectory = path.resolve(serverDirectory, "..");
@@ -42,7 +43,7 @@ let clientPromise;
 async function connectClient() {
   const python = resolveFromUi(
     process.env.OGC_MCP_PYTHON,
-    path.join(repositoryRoot, "venv", "bin", "python"),
+    defaultMcpPythonPath(repositoryRoot),
   );
   const configPath = resolveFromUi(
     process.env.OGC_MCP_CONFIG,
