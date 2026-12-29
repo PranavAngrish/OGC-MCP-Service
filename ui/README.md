@@ -193,3 +193,28 @@ cross-replica delivery. Route user-provided remote raster and tile references
 through an allowlisted, SSRF-resistant media proxy; the browser-side URL checks
 and explicit load consent are useful safeguards, but cannot prevent DNS
 rebinding or enforce an organization-wide host policy.
+
+
+## Local conversation history
+
+The sidebar retains readable user messages and assistant answers in this
+browser's local storage. Search titles and messages, rename or delete saved
+conversations, or export a plain-text transcript. The current chat remains
+interactive; saved conversations are read-only snapshots. Starting a new chat
+still clears the previous live gateway session. Restoring a transcript never
+restores model context, execution authorization, live maps, tool details or
+background jobs.
+
+History is local to the browser profile and origin, not a shared account or
+server-side database. Do not enter secrets or sensitive data in chats on a
+shared device. Delete individual chats or clear site data to remove saved
+transcripts. Up to 30 conversations and the latest 100 text messages per
+conversation are retained; very long messages and histories are bounded to
+fit browser storage. Export important transcripts before clearing site data.
+Storage failures are shown in the sidebar.
+
+Run the focused storage tests with Node.js 22.6+:
+
+```sh
+node --experimental-strip-types --test tests/conversation-history.test.mjs
+```
