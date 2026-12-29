@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import EmptyState from "./components/EmptyState";
+import ConversationHistory from "./components/ConversationHistory";
+import { captureConversation, HISTORY_KEY, parseHistory, renameConversation } from "./lib/history";
 import MessageBubble from "./components/MessageBubble";
 import { updateActivities } from "./lib/activities";
 import { decidePlanApproval, streamChat, subscribeSessionEvents } from "./lib/chat";
@@ -109,6 +111,15 @@ function withApprovalRequest(message: Message, request: ApprovalRequest): Messag
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [initialHistory] = useState(() => {
+    try { return { items: parseHistory(localStorage.getItem(HISTORY_KEY)), error: "" }; }
+    catch { return { items: [], error: "Saved history could not be loaded." }; }
+  });
+  const [history, setHistory] = useState(initialHistory.items);
+  const [historyError, setHistoryError] = useState(initialHistory.error);
+  const [archiveId, setArchiveId] = useState<string | null>(null);
+  const previousHistory = useRef(history);
+  const [approvalBusy, setApprovalBusy] = useState(false);
   const [input, setInput] = useState("");
   const [health, setHealth] = useState<GatewayHealth | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -119,6 +130,23 @@ export default function App() {
   const stickToBottom = useRef(true);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const busy = Boolean(controller);
+  const archive = history.find((item) => item.id === archiveId);
+  const currentTitle = history.find((item) => item.id === sessionId)?.title;
+
+  useEffect(() => {
+    setHistory((current) => captureConversation(current, sessionId, messages));
+  }, [messages, sessionId]);
+
+  useEffect(() => {
+    if (previousHistory.current === history) return;
+    previousHistory.current = history;
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      setHistoryError("");
+    } catch {
+      setHistoryError("History could not be saved. Export important chats before closing.");
+    }
+  }, [history]);
 
   useEffect(() => {
     fetch("/api/health")
@@ -164,6 +192,10 @@ export default function App() {
     }
   }, [messages]);
 
+  useEffect(() => {
+    if (chatScroll.current) chatScroll.current.scrollTop = archiveId ? 0 : chatScroll.current.scrollHeight;
+  }, [archiveId]);
+
   const connectionLabel = useMemo(() => {
     if (!health) return "Connecting";
     if (health.mcpConnected && health.providerConfigured) return "Systems ready";
@@ -171,18 +203,37 @@ export default function App() {
     return "MCP unavailable";
   }, [health]);
 
-  const startNewChat = async () => {
-    controller?.abort();
-    await fetch(`/api/sessions/${sessionId}`, { method: "DELETE" }).catch(() => undefined);
+  const startNewChat = () => {
+    if (busy || approvalBusy) return;
+    // New conversations retain only text history; server-side session state
+    // and authorization challenges must never be replayed from an archive.
+    void fetch(`/api/sessions/${sessionId}`, { method: "DELETE" }).catch(() => undefined);
     setSessionId(makeId());
     setMessages([]);
-    setController(null);
+    setArchiveId(null);
     setInput("");
+    stickToBottom.current = true;
+  };
+
+  const selectConversation = (id: string) => {
+    setArchiveId(id === sessionId ? null : id);
+    stickToBottom.current = true;
+    if (window.matchMedia("(max-width: 820px)").matches) setSidebarOpen(false);
+  };
+
+  const deleteConversation = (id: string) => {
+    if (id === sessionId) {
+      if (busy || approvalBusy) return;
+      startNewChat();
+    } else if (archiveId === id) {
+      setArchiveId(null);
+    }
+    setHistory((current) => current.filter((item) => item.id !== id));
   };
 
   const submit = async (value = input) => {
     const content = value.trim();
-    if (!content || busy) return;
+    if (!content || busy || approvalBusy || archive) return;
 
     const userMessage: Message = {
       id: makeId(), role: "user", content, createdAt: new Date(),
@@ -293,7 +344,8 @@ export default function App() {
     challengeId: string,
     approved: boolean,
   ) => {
-    if (busy) return;
+    if (busy || approvalBusy || archive) return;
+    setApprovalBusy(true);
     setMessages((current) => current.map((message) => (
       message.id !== messageId
         ? message
@@ -338,6 +390,8 @@ export default function App() {
             ),
           }
       )));
+    } finally {
+      setApprovalBusy(false);
     }
   };
 
@@ -357,17 +411,26 @@ export default function App() {
           </button>
         </div>
 
-        <button className="new-chat" onClick={startNewChat}>
+        <button className="new-chat" onClick={startNewChat} disabled={busy || approvalBusy}>
           <MessageSquarePlus size={17} /> New conversation <span>⌘ K</span>
         </button>
 
         <nav className="sidebar-nav">
           <span className="sidebar-label">Workspace</span>
-          <button className="nav-active"><Sparkles size={16} /> Agent chat</button>
+          <button className={!archive ? "nav-active" : ""} onClick={() => selectConversation(sessionId)}><Sparkles size={16} /> Agent chat</button>
           <button><Bot size={16} /> Tool explorer <small>{health?.toolCount ?? "—"}</small></button>
         </nav>
 
-        <div className="sidebar-spacer" />
+        <ConversationHistory
+          conversations={history}
+          activeId={sessionId}
+          selectedId={archiveId}
+          busy={busy || approvalBusy}
+          storageError={historyError}
+          onSelect={selectConversation}
+          onRename={(id, title) => setHistory((current) => renameConversation(current, id, title))}
+          onDelete={deleteConversation}
+        />
 
         <div className="system-card">
           <div className="system-card-header">
@@ -392,7 +455,7 @@ export default function App() {
           </button>
           <div className="conversation-title">
             <span>Conversation</span>
-            <strong>{messages.length ? "Geospatial workspace" : "New exploration"}</strong>
+            <strong>{archive?.title || currentTitle || (messages.length ? "Geospatial workspace" : "New exploration")}</strong>
           </div>
           <div className="topbar-actions">
             <span className="model-chip"><i /> {health?.model || "LLM"}</span>
@@ -410,7 +473,22 @@ export default function App() {
               stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 160;
             }}
           >
-            {messages.length === 0 ? (
+            {archive ? (
+              <div className="messages archived-transcript" key={archive.id}>
+                <div className="archive-notice">
+                  <strong>Saved transcript</strong>
+                  <p>Read-only text history. Live maps, jobs and approval controls are not restored.</p>
+                  <button type="button" onClick={() => selectConversation(sessionId)}>Return to current chat</button>
+                </div>
+                {archive.messages.map((message) => (
+                  <article key={message.id} className={`archived-message ${message.role}`}>
+                    <span>{message.role === "user" ? "You" : "Terra"}</span>
+                    <div>{message.content || "No text response."}</div>
+                    {message.error && <p className="message-error">{message.error}</p>}
+                  </article>
+                ))}
+              </div>
+            ) : messages.length === 0 ? (
               <EmptyState onSelect={(prompt) => void submit(prompt)} />
             ) : (
               <div className="messages">
@@ -429,7 +507,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="composer-wrap">
+          {!archive && <div className="composer-wrap">
             {health && !health.providerConfigured && (
               <div className="configuration-banner">
                 Add <code>GEMINI_API_KEY</code> to the gateway environment to start chatting.
@@ -449,14 +527,14 @@ export default function App() {
                 rows={1}
                 placeholder="Ask about data, features, records, or geospatial processes…"
                 aria-label="Message Terra"
-                disabled={busy}
+                disabled={busy || approvalBusy}
               />
               {busy ? (
                 <button type="button" className="send-button stop" onClick={() => controller?.abort()}>
                   <Square size={15} fill="currentColor" />
                 </button>
               ) : (
-                <button type="submit" className="send-button" disabled={!input.trim()}>
+                <button type="submit" className="send-button" disabled={!input.trim() || approvalBusy}>
                   <Send size={17} />
                 </button>
               )}
@@ -465,7 +543,7 @@ export default function App() {
               <span>Enter to send · Shift + Enter for a new line</span>
               <span><ShieldCheck size={12} /> Results come from registered OGC APIs</span>
             </div>
-          </div>
+          </div>}
         </div>
       </main>
     </div>

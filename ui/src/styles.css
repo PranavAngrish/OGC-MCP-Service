@@ -585,3 +585,60 @@ button:focus-visible, textarea:focus-visible, summary:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Local transcript history: match the existing Terra sidebar and theme. */
+.conversation-history { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; gap: 6px; margin: 20px 0 12px; }
+.history-search { display: flex; align-items: center; gap: 7px; margin: 0 3px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+.history-search input, .history-rename input { min-width: 0; width: 100%; font: inherit; font-size: 11px; color: var(--text); background: transparent; border: 0; outline: none; }
+.history-search:focus-within, .history-rename input:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.history-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.history-item { display: flex; align-items: center; border: 1px solid transparent; border-radius: 8px; margin: 2px 0; }
+.history-item:hover, .history-selected { background: rgba(185,230,108,.055); border-color: var(--line); }
+.history-selected { box-shadow: inset 2px 0 var(--lime); }
+.history-open { min-width: 0; flex: 1; display: flex; align-items: center; gap: 7px; text-align: left; padding: 8px; border: 0; color: #dfe9e4; background: transparent; cursor: pointer; font-size: 11px; }
+.history-open > svg { flex-shrink: 0; color: var(--muted); }
+.history-open > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.history-open small { display: block; font-size: 9px; color: var(--muted); padding-top: 3px; }
+.history-actions { display: flex; gap: 1px; padding-right: 4px; }
+.history-actions button, .history-rename button { border: 0; border-radius: 5px; color: var(--muted); background: transparent; cursor: pointer; padding: 5px; font-size: 10px; }
+.history-actions button:hover, .history-rename button:hover { color: var(--lime); background: rgba(185,230,108,.08); }
+.history-actions button:last-child:hover { color: var(--danger); }
+.history-actions button:disabled, .new-chat:disabled, .history-rename button:disabled { opacity: .45; cursor: not-allowed; }
+.history-rename { display: flex; align-items: center; gap: 3px; width: 100%; padding: 5px; }
+.history-empty, .history-note, .history-warning { color: var(--muted); font-size: 10px; margin: 4px 7px; line-height: 1.5; }
+.history-warning { color: var(--orange); }
+.conversation-title { min-width: 0; }
+.conversation-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archived-transcript { padding-bottom: 35px; }
+.archive-notice { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-raised); padding: 15px; margin-bottom: 24px; font-size: 13px; }
+.archive-notice p { color: var(--muted); line-height: 1.6; margin: 6px 0 12px; }
+.archive-notice button { color: var(--lime); background: transparent; border: 1px solid var(--line-strong); padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.archived-message { margin-bottom: 24px; font-size: 13px; overflow-wrap: anywhere; }
+.archived-message > span { display: block; color: var(--muted); font-size: 10px; margin-bottom: 6px; }
+.archived-message > div { white-space: pre-wrap; line-height: 1.7; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel); }
+.archived-message.user > div { background: rgba(185,230,108,.07); }
+@media (max-height: 540px) {
+  .sidebar { overflow-y: auto; }
+  .conversation-history { min-height: 110px; }
+}
+.sidebar {
+  overflow-y: auto;
+}
+
+.conversation-history {
+  flex: 1 0 160px;
+  min-height: 160px;
+}
+
+.history-list {
+  min-height: 70px;
+  overflow-y: auto;
+}
+
+.brand-row,
+.new-chat,
+.sidebar-nav,
+.system-card,
+.sidebar-footer {
+  flex-shrink: 0;
+}
